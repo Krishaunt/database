@@ -219,9 +219,12 @@ public:
         }
         if (c == "RANGE") {
             if (n != 3) return "ERROR";
+            const string lo = (t[1] == "\"\"") ? "" : t[1];
+            const string hi = (t[2] == "\"\"") ? "" : t[2];
             std::vector<string> out;
             for (const auto& k : idx_.keys())
-                if (k >= t[1] && k <= t[2] && live(k)) out.push_back(k);
+                 if (k >= lo && (hi.empty() || k <= hi) && live(k)) out.push_back(k);
+           
             std::sort(out.begin(), out.end());
             string res;
             for (const auto& k : out) res += k + "\n";
