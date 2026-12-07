@@ -1,0 +1,15 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  build-test-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cppcheck
+        run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - name: Lint
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -fsyntax-only main.cpp
+          cppcheck --enable=warning --error-exitcode=1 --std=c++17 main.cpp
+      - name: Build and test
+        run: bash tests/run_tests.sh
