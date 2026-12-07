@@ -1,4 +1,4 @@
-//EUID: kp1225
+// EUID: kp1225
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -22,7 +22,7 @@ struct Value {
     long long expireAt = 0;  // absolute unix seconds, 0 = never
 };
 
-// Custom chained hash table
+// Custom chained hash table: key -> Value.
 class Index {
 public:
     Index() : buckets_(64) {}
@@ -159,7 +159,7 @@ public:
         if (c == "GET") {
             if (n != 2) return "ERROR";
             Value* v = live(t[1]);
-            if (!v) return "(nil)";
+            if (!v) return "";  // missing key -> empty response
             return v->type == Type::Str ? v->str : "ERROR";
         }
         if (c == "DEL") {
@@ -223,7 +223,9 @@ public:
             for (const auto& k : idx_.keys())
                 if (k >= t[1] && k <= t[2] && live(k)) out.push_back(k);
             std::sort(out.begin(), out.end());
-            return join(out);
+            string res;
+            for (const auto& k : out) res += k + "\n";
+            return res + "END";  // keys, then END marker
         }
         if (c == "HSET") {
             if (n != 4) return "ERROR";
@@ -295,6 +297,23 @@ public:
             std::vector<string> out;
             for (long long i = a; i <= b; ++i) out.push_back(v->list[static_cast<size_t>(i)]);
             return join(out);
+        }
+        if (c == "LPOP" || c == "RPOP") {
+            if (n != 2) return "ERROR";
+            Value* v = live(t[1]);
+            if (!v) return "";
+            if (v->type != Type::List) return "ERROR";
+            if (v->list.empty()) return "";
+            string item;
+            if (c == "LPOP") {
+                item = v->list.front();
+                v->list.erase(v->list.begin());
+            } else {
+                item = v->list.back();
+                v->list.pop_back();
+            }
+            record(t, replaying);
+            return item;
         }
         if (c == "INCR" || c == "DECR") {
             if (n != 2) return "ERROR";
@@ -371,7 +390,7 @@ private:
         log_.flush();  // persist immediately
     }
 
-    // Append a mutation to the log 
+    // Append a mutation to the log (buffered while in a transaction).
     void record(const Tokens& t, bool replaying) {
         if (replaying) return;
         string line;
